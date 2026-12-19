@@ -726,7 +726,7 @@ function Results({ result, form }: { result: MortgageResult; form: FormState }) 
 
   return (
     <div className="space-y-4" data-mortgage-results>
-      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+      <div className="grid gap-3 sm:grid-cols-2 [&>*]:min-w-0 xl:grid-cols-3">
         <Stat
           label={`Regular payment (${FREQUENCY_LABELS[result.baseline.paymentFrequency]})`}
           value={formatMoney(result.baseline.regularPaymentCents)}

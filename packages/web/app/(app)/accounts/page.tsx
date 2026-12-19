@@ -88,7 +88,7 @@ function AccountsView({
               <span className="text-muted-foreground">({group.series.length})</span>
             </button>
             {open && (
-              <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
+              <div className="grid gap-3 sm:grid-cols-2 [&>*]:min-w-0 xl:grid-cols-3 2xl:grid-cols-4">
                 {group.series.map((s) => (
                   <AccountChartCard
                     key={s.aliasId !== null ? `alias-${s.aliasId}` : `acct-${s.id}`}

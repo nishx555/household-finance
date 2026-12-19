@@ -36,6 +36,21 @@ const PALETTE = [
   "#a16207",
 ];
 
+/**
+ * Gap between columns, tighter as the column count grows, so long ranges (e.g.
+ * "All" months) still fit a phone-width card without overflowing.
+ */
+export function columnGapClass(count: number): string {
+  if (count > 36) return "gap-px";
+  if (count > 18) return "gap-0.5";
+  return "gap-1.5";
+}
+
+/** Show roughly a dozen axis labels at most; the rest stay as blank spacers. */
+export function labelStep(count: number): number {
+  return Math.max(1, Math.ceil(count / 12));
+}
+
 export function colorFor(index: number): string {
   return PALETTE[index % PALETTE.length]!;
 }
@@ -81,7 +96,7 @@ export function StackedBarChart({
         <ChartTooltipBox>{shown != null ? renderTooltip(shown) : null}</ChartTooltipBox>
       )}
       <div
-        className="flex items-stretch gap-1.5"
+        className={`flex min-w-0 items-stretch ${columnGapClass(columns.length)}`}
         style={{ height }}
         onMouseLeave={() => setHover(null)}
       >
@@ -138,7 +153,16 @@ export function StackedBarChart({
                   ))}
                 </div>
               </div>
-              <span className="text-muted-foreground truncate text-[10px]">{col.label}</span>
+              <span
+                className={
+                  "text-muted-foreground w-full text-center text-[10px] " +
+                  (labelStep(columns.length) > 1
+                    ? "overflow-visible whitespace-nowrap"
+                    : "truncate")
+                }
+              >
+                {index % labelStep(columns.length) === 0 ? col.label : "\u00a0"}
+              </span>
             </div>
           );
         })}

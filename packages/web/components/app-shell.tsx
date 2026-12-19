@@ -49,7 +49,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       <SideNav />
       <div className="flex min-h-screen min-w-0 flex-1 flex-col">
         <TopBar />
-        <main className="mx-auto w-full max-w-[1920px] flex-1 px-4 pb-20 pt-4 md:px-8 md:pb-8">
+        <main className="mx-auto w-full max-w-[1920px] flex-1 px-4 pb-[calc(5rem+env(safe-area-inset-bottom))] pt-4 md:px-8 md:pb-8">
           {children}
         </main>
         <BottomNav />

@@ -3,7 +3,7 @@
 import { useState } from "react";
 
 import { ChartTooltipBox } from "./chart-tooltip";
-import { colorFor } from "./stacked-bar-chart";
+import { colorFor, columnGapClass, labelStep } from "./stacked-bar-chart";
 
 export interface BarSeriesDef {
   key: string;
@@ -49,11 +49,14 @@ export function GroupedBarChart({
   );
 
   return (
-    <div className="flex flex-col gap-2">
+    <div className="flex min-w-0 flex-col gap-2">
       {renderTooltip && (
         <ChartTooltipBox>{active != null ? renderTooltip(active) : null}</ChartTooltipBox>
       )}
-      <div className="flex items-stretch gap-1.5" style={{ height }}>
+      <div
+        className={`flex min-w-0 items-stretch ${columnGapClass(data.length)}`}
+        style={{ height }}
+      >
         {data.map((datum, index) => (
           <button
             key={datum.key}
@@ -75,7 +78,7 @@ export function GroupedBarChart({
                 return (
                   <div
                     key={s.key}
-                    className="min-w-[3px] flex-1 rounded-t"
+                    className="min-w-px flex-1 rounded-t"
                     style={{
                       height: `${(Math.abs(value) / max) * 100}%`,
                       backgroundColor: colorForSeries(s, i),
@@ -84,8 +87,13 @@ export function GroupedBarChart({
                 );
               })}
             </div>
-            <span className="text-muted-foreground w-full truncate text-center text-[10px]">
-              {datum.label}
+            <span
+              className={
+                "text-muted-foreground w-full text-center text-[10px] " +
+                (labelStep(data.length) > 1 ? "overflow-visible whitespace-nowrap" : "truncate")
+              }
+            >
+              {index % labelStep(data.length) === 0 ? datum.label : "\u00a0"}
             </span>
           </button>
         ))}

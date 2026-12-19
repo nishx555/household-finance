@@ -303,7 +303,7 @@ function Calculator({
           ))}
         </div>
 
-        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+        <div className="grid gap-3 sm:grid-cols-2 [&>*]:min-w-0 xl:grid-cols-3">
           <Field label="Goal name">
             <Input
               aria-label="Goal name"
@@ -463,7 +463,7 @@ function ResultSummary({ preview }: { preview: Projection }) {
         </span>
         {badge}
       </div>
-      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="grid gap-3 sm:grid-cols-2 [&>*]:min-w-0 xl:grid-cols-4">
         {preview.mode === "target_date" ? (
           <Stat
             label="Monthly contribution"

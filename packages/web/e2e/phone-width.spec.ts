@@ -84,8 +84,12 @@ test("Transactions 'Show transfers' toggle flips the list", async ({ page }) => 
   await expect(toggle).toBeVisible();
   await expect(toggle).toHaveAttribute("aria-pressed", "false");
 
-  // A synthetic own-account transfer row is hidden by default.
-  const transferRow = page.getByText("ONLINE BANKING TRANSFER TO CHEQUING");
+  // A synthetic own-account transfer row is hidden by default. The list renders
+  // twice (phone cards and the desktop table, one hidden by CSS), so only the
+  // visible copy counts.
+  const transferRow = page
+    .getByText("ONLINE BANKING TRANSFER TO CHEQUING")
+    .filter({ visible: true });
   await expect(transferRow).toHaveCount(0);
 
   // Turning the toggle on reveals own-account transfers.
@@ -137,4 +141,34 @@ test("Bills chart shows a tooltip on tap/click", async ({ page }) => {
   const tooltip = page.locator("[data-chart-tooltip]").first();
   await expect(tooltip).toContainText("vs prev");
   await expect(tooltip.getByRole("link", { name: /View transactions/ })).toBeVisible();
+});
+
+test("phone layout: bottom bar has four tabs plus More, and charts draw", async ({
+  page,
+}, info) => {
+  test.skip(!info.project.name.startsWith("phone"), "phone-only layout");
+  await signIn(page);
+  await page.goto("/bills");
+  const nav = page.getByRole("navigation", { name: "Primary" }).filter({ visible: true });
+  await expect(nav.getByRole("link")).toHaveCount(4);
+  await nav.getByRole("button", { name: "More pages" }).click();
+  await page.getByRole("dialog").getByRole("link", { name: "Mortgage" }).click();
+  await expect(page).toHaveURL(/\/mortgage/);
+  await page.goto("/bills");
+  // Bars must have real height (they once rendered at 0px) and fit the screen.
+  const bars = page.locator('[aria-label$=" details"] div.rounded-t');
+  await expect(bars.first()).toBeAttached();
+  await expect
+    .poll(() =>
+      bars.evaluateAll((els) => els.filter((e) => e.getBoundingClientRect().height > 0).length),
+    )
+    .toBeGreaterThan(0);
+  const tallest = await page
+    .locator('[aria-label$=" details"] div.rounded-t')
+    .evaluateAll((els) => Math.max(0, ...els.map((e) => e.getBoundingClientRect().height)));
+  expect(tallest).toBeGreaterThan(20);
+  const overflow = await page.evaluate(
+    () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+  );
+  expect(overflow).toBeLessThanOrEqual(0);
 });

@@ -187,6 +187,9 @@ GIT_COMMITTER_NAME="$PUBLISH_AUTHOR_NAME" GIT_COMMITTER_EMAIL="$PUBLISH_AUTHOR_E
   git -C "$PUBLIC_REPO" commit -m "$MESSAGE"
 
 log "pushing public repo over HTTPS via gh credential helper"
-git -C "$PUBLIC_REPO" -c credential.helper= -c 'credential.helper=!gh auth git-credential' push
+# Explicit refspec: the public copy has no upstream configured, and a bare
+# `git push` would refuse (or pick the wrong branch).
+git -C "$PUBLIC_REPO" -c credential.helper= -c 'credential.helper=!gh auth git-credential' \
+  push origin HEAD:main
 
 log "publish complete"

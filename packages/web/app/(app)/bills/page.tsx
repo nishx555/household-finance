@@ -201,7 +201,7 @@ function AccountsSection({
             <h3 className="text-muted-foreground mb-2 text-xs font-medium uppercase tracking-wide">
               {ownerLabel(group.owner, ownerLabels)}
             </h3>
-            <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+            <div className="grid gap-3 sm:grid-cols-2 [&>*]:min-w-0 xl:grid-cols-3">
               {group.series.map((s) => (
                 <AccountChartCard
                   key={s.aliasId !== null ? `alias-${s.aliasId}` : `acct-${s.id}`}
@@ -223,7 +223,11 @@ function AccountsSection({
 }
 
 function ChartGrid({ children }: { children: React.ReactNode }) {
-  return <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">{children}</div>;
+  return (
+    <div className="grid gap-3 sm:grid-cols-2 [&>*]:min-w-0 xl:grid-cols-3 2xl:grid-cols-4">
+      {children}
+    </div>
+  );
 }
 
 function Section({

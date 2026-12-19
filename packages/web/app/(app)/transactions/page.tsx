@@ -260,35 +260,48 @@ function TransactionTable({
     );
   }
   return (
-    <div className="w-full overflow-x-auto">
-      <table className="table-fixed text-sm" style={{ width: totalWidth }}>
-        <ColGroup columns={COLUMNS} widths={widths} />
-        <thead className="text-muted-foreground border-b text-left">
-          <tr>
-            <HeadCell onResize={onResizeStart("date")}>Date</HeadCell>
-            <HeadCell onResize={onResizeStart("posted")}>Posted</HeadCell>
-            <HeadCell onResize={onResizeStart("account")}>Account</HeadCell>
-            <HeadCell onResize={onResizeStart("institution")}>Institution</HeadCell>
-            <HeadCell onResize={onResizeStart("merchant")}>Merchant</HeadCell>
-            <HeadCell onResize={onResizeStart("description")}>Description</HeadCell>
-            <HeadCell onResize={onResizeStart("category")}>Category</HeadCell>
-            <HeadCell onResize={onResizeStart("type")}>Type</HeadCell>
-            <HeadCell onResize={onResizeStart("amount")} align="right">
-              Amount
-            </HeadCell>
-            <HeadCell onResize={onResizeStart("balance")} align="right">
-              Balance
-            </HeadCell>
-            <HeadCell onResize={onResizeStart("transfer")}>Transfer</HeadCell>
-          </tr>
-        </thead>
-        <tbody>
-          {transactions.map((txn) => (
-            <TransactionRow key={txn.id} txn={txn} categories={categories} onChanged={onChanged} />
-          ))}
-        </tbody>
-      </table>
-    </div>
+    <>
+      {/* Phones: one card per transaction (the wide table is unreadable at 390px). */}
+      <ul className="divide-y rounded-md border md:hidden" aria-label="Transactions">
+        {transactions.map((txn) => (
+          <TransactionCard key={txn.id} txn={txn} categories={categories} onChanged={onChanged} />
+        ))}
+      </ul>
+      <div className="hidden w-full overflow-x-auto md:block">
+        <table className="table-fixed text-sm" style={{ width: totalWidth }}>
+          <ColGroup columns={COLUMNS} widths={widths} />
+          <thead className="text-muted-foreground border-b text-left">
+            <tr>
+              <HeadCell onResize={onResizeStart("date")}>Date</HeadCell>
+              <HeadCell onResize={onResizeStart("posted")}>Posted</HeadCell>
+              <HeadCell onResize={onResizeStart("account")}>Account</HeadCell>
+              <HeadCell onResize={onResizeStart("institution")}>Institution</HeadCell>
+              <HeadCell onResize={onResizeStart("merchant")}>Merchant</HeadCell>
+              <HeadCell onResize={onResizeStart("description")}>Description</HeadCell>
+              <HeadCell onResize={onResizeStart("category")}>Category</HeadCell>
+              <HeadCell onResize={onResizeStart("type")}>Type</HeadCell>
+              <HeadCell onResize={onResizeStart("amount")} align="right">
+                Amount
+              </HeadCell>
+              <HeadCell onResize={onResizeStart("balance")} align="right">
+                Balance
+              </HeadCell>
+              <HeadCell onResize={onResizeStart("transfer")}>Transfer</HeadCell>
+            </tr>
+          </thead>
+          <tbody>
+            {transactions.map((txn) => (
+              <TransactionRow
+                key={txn.id}
+                txn={txn}
+                categories={categories}
+                onChanged={onChanged}
+              />
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </>
   );
 }
 
@@ -314,15 +327,8 @@ function HeadCell({
   );
 }
 
-function TransactionRow({
-  txn,
-  categories,
-  onChanged,
-}: {
-  txn: Transaction;
-  categories: Category[];
-  onChanged: () => void;
-}) {
+/** State and actions shared by the desktop row and the phone card. */
+function useTransactionActions(txn: Transaction, onChanged: () => void) {
   const [saving, setSaving] = useState(false);
   const signedCents = txn.direction === "debit" ? -txn.amountCents : txn.amountCents;
 
@@ -351,6 +357,116 @@ function TransactionRow({
     .join(" ");
   // Alias name when linked, else the account's own name, else product ····last4.
   const accountName = txn.aliasName ?? txn.accountDisplayName ?? accountText;
+  return { saving, signedCents, setCategory, toggleTransfer, accountText, accountName };
+}
+
+function CategorySelect({
+  txn,
+  categories,
+  saving,
+  onChange,
+}: {
+  txn: Transaction;
+  categories: Category[];
+  saving: boolean;
+  onChange: (value: string) => void;
+}) {
+  return (
+    <Select
+      aria-label={`Category for ${txn.description}`}
+      value={txn.categoryId ?? ""}
+      disabled={saving}
+      onChange={(e) => onChange(e.target.value)}
+    >
+      <option value="">Uncategorized</option>
+      {categories.map((c) => (
+        <option key={c.id} value={c.id}>
+          {c.name}
+        </option>
+      ))}
+    </Select>
+  );
+}
+
+function TransactionCard({
+  txn,
+  categories,
+  onChanged,
+}: {
+  txn: Transaction;
+  categories: Category[];
+  onChanged: () => void;
+}) {
+  const { saving, signedCents, setCategory, toggleTransfer, accountName } = useTransactionActions(
+    txn,
+    onChanged,
+  );
+  return (
+    <li className="space-y-2 p-3">
+      <div className="flex items-start justify-between gap-3">
+        <div className="min-w-0">
+          <div className="truncate text-sm font-medium" title={txn.description}>
+            {txn.merchant ?? txn.description}
+          </div>
+          <div className="text-muted-foreground truncate text-xs">
+            {formatDate(txn.transactionDate ?? txn.postedDate)} · {accountName || txn.institution}
+          </div>
+        </div>
+        <div
+          className={cn(
+            "shrink-0 text-sm font-semibold tabular-nums",
+            signedCents >= 0 && "text-emerald-600",
+          )}
+        >
+          {formatMoney(signedCents, txn.currency)}
+        </div>
+      </div>
+      {txn.merchant && txn.merchant !== txn.description && (
+        <div className="text-muted-foreground truncate text-xs" title={txn.description}>
+          {txn.description}
+        </div>
+      )}
+      <div className="flex items-center gap-2">
+        <div className="min-w-0 flex-1">
+          <CategorySelect
+            txn={txn}
+            categories={categories}
+            saving={saving}
+            onChange={setCategory}
+          />
+        </div>
+        <Button
+          type="button"
+          size="sm"
+          variant={txn.isTransfer ? "default" : "outline"}
+          disabled={saving}
+          onClick={toggleTransfer}
+          aria-pressed={txn.isTransfer}
+        >
+          {txn.isTransfer ? "Transfer" : "Mark transfer"}
+        </Button>
+      </div>
+      {txn.txnType && (
+        <div className="text-muted-foreground text-[11px]">
+          {txn.txnType.replace(/_/g, " ")}
+          {txn.categorySource === "manual" ? " · manual" : ""}
+        </div>
+      )}
+    </li>
+  );
+}
+
+function TransactionRow({
+  txn,
+  categories,
+  onChanged,
+}: {
+  txn: Transaction;
+  categories: Category[];
+  onChanged: () => void;
+}) {
+  const { saving, signedCents, setCategory, toggleTransfer, accountText, accountName } =
+    useTransactionActions(txn, onChanged);
 
   return (
     <tr className="hover:bg-muted/50 border-b">
@@ -374,19 +490,7 @@ function TransactionRow({
         {txn.description}
       </td>
       <td className="px-2 py-2">
-        <Select
-          aria-label={`Category for ${txn.description}`}
-          value={txn.categoryId ?? ""}
-          disabled={saving}
-          onChange={(e) => setCategory(e.target.value)}
-        >
-          <option value="">Uncategorized</option>
-          {categories.map((c) => (
-            <option key={c.id} value={c.id}>
-              {c.name}
-            </option>
-          ))}
-        </Select>
+        <CategorySelect txn={txn} categories={categories} saving={saving} onChange={setCategory} />
         {txn.categorySource === "manual" && (
           <span className="text-muted-foreground mt-1 block text-[10px]">manual</span>
         )}
