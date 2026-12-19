@@ -53,7 +53,7 @@ export function GroupedBarChart({
       {renderTooltip && (
         <ChartTooltipBox>{active != null ? renderTooltip(active) : null}</ChartTooltipBox>
       )}
-      <div className="flex items-end gap-1.5" style={{ height }}>
+      <div className="flex items-stretch gap-1.5" style={{ height }}>
         {data.map((datum, index) => (
           <button
             key={datum.key}
@@ -69,7 +69,7 @@ export function GroupedBarChart({
               (active === index ? "bg-muted/60" : "")
             }
           >
-            <div className="flex h-full w-full items-end justify-center gap-0.5">
+            <div className="flex min-h-0 w-full flex-1 items-end justify-center gap-0.5">
               {series.map((s, i) => {
                 const value = datum.values[s.key] ?? 0;
                 return (

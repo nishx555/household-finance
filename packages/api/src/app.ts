@@ -21,6 +21,7 @@ import { createDocumentsRoutes } from "./routes/documents.js";
 import { createCategoriesRoutes } from "./routes/categories.js";
 import { createSettingsRoutes } from "./settings.js";
 import { createMortgageRoutes } from "./mortgage.js";
+import { createSavingsRoutes } from "./savings.js";
 
 export function createApp(db: Database, config: ApiConfig = loadConfig()) {
   const app = new Hono<AppEnv>();
@@ -55,6 +56,7 @@ export function createApp(db: Database, config: ApiConfig = loadConfig()) {
   app.route("/aliases", createAliasesRoutes(db, config));
   app.route("/settings", createSettingsRoutes(db, config));
   app.route("/mortgage", createMortgageRoutes(db, config));
+  app.route("/savings", createSavingsRoutes(db, config));
 
   return app;
 }

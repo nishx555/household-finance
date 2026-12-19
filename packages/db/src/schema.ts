@@ -114,6 +114,12 @@ export const ruleMatchType = pgEnum("rule_match_type", ["contains", "regex"]);
 
 export const ruleField = pgEnum("rule_field", ["description", "merchant"]);
 
+// A savings goal is solved one of two ways: the user fixes a target date and the
+// app solves the required monthly contribution ("target_date"), or the user
+// fixes a monthly contribution and the app solves the months/years to the goal
+// ("contribution").
+export const savingsGoalMode = pgEnum("savings_goal_mode", ["target_date", "contribution"]);
+
 // ---------------------------------------------------------------------------
 // Tables
 // ---------------------------------------------------------------------------
@@ -377,6 +383,52 @@ export const mortgageScenarios = pgTable("mortgage_scenarios", {
   createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
   updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
 });
+
+// A user-defined savings goal (Savings page). Money is integer cents; the
+// expected annual return is stored as integer basis points (e.g. 525 = 5.25%)
+// so no float is persisted. start_month is "YYYY-MM"; when null the API defaults
+// it to the current month. One of target_date / monthly_contribution_cents is
+// set depending on `mode`. User data; never reset by re-imports.
+export const savingsGoals = pgTable("savings_goals", {
+  id: serial("id").primaryKey(),
+  name: text("name").notNull(),
+  targetAmountCents: bigint("target_amount_cents", { mode: "number" }).notNull(),
+  // Manually-entered current amount saved. When the goal is linked to accounts
+  // the API resolves the current amount from their balances instead.
+  currentAmountCents: bigint("current_amount_cents", { mode: "number" }).notNull().default(0),
+  mode: savingsGoalMode("mode").notNull(),
+  // Set when mode = 'target_date': the date the user wants to reach the goal.
+  targetDate: date("target_date"),
+  // Set when mode = 'contribution': the fixed monthly contribution.
+  monthlyContributionCents: bigint("monthly_contribution_cents", { mode: "number" }),
+  // Expected annual return in basis points (integer); 0 = no growth.
+  expectedReturnBps: integer("expected_return_bps").notNull().default(0),
+  startMonth: char("start_month", { length: 7 }),
+  currency: char("currency", { length: 3 }).notNull().default("CAD"),
+  createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
+});
+
+// Links a savings goal to one or more of the user's accounts, so the goal's
+// current amount and progress can be read from actual balances (e.g. a TFSA /
+// FHSA / savings account). Each (goal, account) pair is unique.
+export const savingsGoalAccounts = pgTable(
+  "savings_goal_accounts",
+  {
+    id: serial("id").primaryKey(),
+    goalId: integer("goal_id")
+      .notNull()
+      .references(() => savingsGoals.id, { onDelete: "cascade" }),
+    accountId: integer("account_id")
+      .notNull()
+      .references(() => accounts.id, { onDelete: "cascade" }),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (table) => [
+    unique("savings_goal_accounts_goal_account_key").on(table.goalId, table.accountId),
+    index("savings_goal_accounts_goal_id_idx").on(table.goalId),
+  ],
+);
 
 export const categoryRules = pgTable("category_rules", {
   id: serial("id").primaryKey(),

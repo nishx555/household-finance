@@ -23,7 +23,7 @@ function Segmented<T extends string>({
 }: {
   label: string;
   options: { value: T; label: string }[];
-  value: T;
+  value: T | null;
   onChange: (value: T) => void;
 }) {
   return (
@@ -60,7 +60,8 @@ export function TimelineControl({
   onRange,
 }: {
   grouping: Grouping;
-  range: RangePreset;
+  /** null = no preset highlighted (e.g. a specific year is chosen instead). */
+  range: RangePreset | null;
   onGrouping: (value: Grouping) => void;
   onRange: (value: RangePreset) => void;
 }) {

@@ -101,6 +101,7 @@ function simulate(input: MortgageInput, withPrepayments: boolean): MortgageRun {
   let payoffMonths = 0;
   let payoffDate = input.startDate;
   const maxPeriods = Math.ceil((months / 12) * p) + p + 5;
+  const annualLumpYears = new Set<string>();
 
   for (let index = 1; index <= maxPeriods && balance > 0; index++) {
     const date = paymentDate(input.startDate, index, freq);
@@ -108,10 +109,11 @@ function simulate(input: MortgageInput, withPrepayments: boolean): MortgageRun {
     let principal = payment - interest;
     let prepay = extra;
     if (pre?.annualLumpSum && Number(date.slice(5, 7)) === pre.annualLumpSum.month) {
-      const already = schedule.some(
-        (e) => e.date.slice(0, 4) === date.slice(0, 4) && e.prepaymentCents > extra,
-      );
-      if (!already) prepay += pre.annualLumpSum.amountCents;
+      const year = date.slice(0, 4);
+      if (!annualLumpYears.has(year)) {
+        prepay += pre.annualLumpSum.amountCents;
+        annualLumpYears.add(year);
+      }
     }
     for (const l of pre?.oneOffLumpSums ?? []) {
       if (date >= l.date && !schedule.some((e) => e.date >= l.date)) prepay += l.amountCents;

@@ -60,6 +60,57 @@ describe("reference payment values", () => {
   });
 });
 
+describe("payment frequencies (Canadian conventions)", () => {
+  it("derives each frequency's payment from the monthly payment", () => {
+    const monthly = monthlyPaymentCents(BASE);
+    // Non-accelerated frequencies spread the same yearly total as monthly.
+    expect(regularPaymentCents(monthly, "monthly")).toBe(monthly);
+    expect(regularPaymentCents(monthly, "semi_monthly")).toBe(Math.round((monthly * 12) / 24));
+    expect(regularPaymentCents(monthly, "bi_weekly")).toBe(Math.round((monthly * 12) / 26));
+    expect(regularPaymentCents(monthly, "weekly")).toBe(Math.round((monthly * 12) / 52));
+    // Accelerated frequencies take a fraction of the monthly payment each period.
+    expect(regularPaymentCents(monthly, "accelerated_bi_weekly")).toBe(Math.round(monthly / 2));
+    expect(regularPaymentCents(monthly, "accelerated_weekly")).toBe(Math.round(monthly / 4));
+  });
+
+  it("uses the right number of periods a year for each frequency", () => {
+    const expected: Record<string, number> = {
+      monthly: 12,
+      semi_monthly: 24,
+      bi_weekly: 26,
+      accelerated_bi_weekly: 26,
+      weekly: 52,
+      accelerated_weekly: 52,
+    };
+    for (const [freq, p] of Object.entries(expected)) {
+      const run = simulate(
+        { ...BASE, paymentFrequency: freq as MortgageInput["paymentFrequency"] },
+        false,
+      );
+      expect(run.periodsPerYear).toBe(p);
+    }
+  });
+
+  it("non-accelerated frequencies amortize on roughly the original schedule", () => {
+    const monthly = simulate(BASE, false);
+    for (const freq of ["semi_monthly", "bi_weekly", "weekly"] as const) {
+      const run = simulate({ ...BASE, paymentFrequency: freq }, false);
+      // Within a year of the 25-year monthly amortization (rounding aside).
+      expect(run.payoffMonths).toBeGreaterThanOrEqual(monthly.payoffMonths - 12);
+      expect(run.payoffMonths).toBeLessThanOrEqual(monthly.payoffMonths + 1);
+    }
+  });
+
+  it("accelerated frequencies pay the mortgage off years sooner and cost less interest", () => {
+    const monthly = simulate(BASE, false);
+    for (const freq of ["accelerated_bi_weekly", "accelerated_weekly"] as const) {
+      const run = simulate({ ...BASE, paymentFrequency: freq }, false);
+      expect(run.payoffMonths).toBeLessThan(monthly.payoffMonths);
+      expect(run.totalInterestCents).toBeLessThan(monthly.totalInterestCents);
+    }
+  });
+});
+
 describe("amortization totals and end-of-term balance", () => {
   it("pays down to a positive balance at the end of a 5-year term", () => {
     const run = simulate(BASE, false);
@@ -136,6 +187,43 @@ describe("variable-rate scenarios", () => {
     expect(hold.payoffMonths).toBeLessThanOrEqual(recalc.payoffMonths);
   });
 
+  const rising: MortgageInput = {
+    ...BASE,
+    rateType: "variable",
+    compounding: "semi_annual",
+    annualRatePercent: 4,
+    rateSchedule: [
+      { fromYear: 1, annualRatePercent: 4 },
+      { fromYear: 2, annualRatePercent: 5 },
+    ],
+  };
+
+  it("stretches the amortization when a held payment meets a higher rate", () => {
+    const hold = simulate({ ...rising, rateChangeMode: "hold" }, false);
+    const recalc = simulate({ ...rising, rateChangeMode: "recalculate" }, false);
+    // A payment set at the lower first-year rate covers the higher-rate interest
+    // but pays less principal, so the amortization runs longer than recalculating.
+    expect(hold.amortizationExceeded).toBe(false);
+    expect(hold.payoffMonths).toBeGreaterThan(recalc.payoffMonths);
+  });
+
+  it("flags that a held payment no longer covers interest after a steep rate jump", () => {
+    const steep = simulate(
+      {
+        ...BASE,
+        rateType: "variable",
+        annualRatePercent: 3,
+        rateSchedule: [
+          { fromYear: 1, annualRatePercent: 3 },
+          { fromYear: 2, annualRatePercent: 7 },
+        ],
+        rateChangeMode: "hold",
+      },
+      false,
+    );
+    expect(steep.amortizationExceeded).toBe(true);
+  });
+
   it("a lower rate schedule costs less interest than a flat high rate", () => {
     const stepped = simulate(schedule, false);
     const flat = simulate({ ...schedule, rateSchedule: undefined, annualRatePercent: 5.2 }, false);
@@ -155,6 +243,25 @@ describe("prepayments", () => {
     expect(result.withPrepayments!.payoffMonths).toBeLessThan(result.baseline.payoffMonths);
   });
 
+  it("raising the payment by a dollar amount saves interest and time", () => {
+    const result = computeMortgage({
+      ...BASE,
+      prepayments: { paymentIncrease: { type: "amount", value: 20000 } }, // +$200/payment
+    });
+    expect(result.withPrepayments).toBeTruthy();
+    expect(result.comparison!.interestSavedCents).toBeGreaterThan(0);
+    expect(result.comparison!.monthsSaved).toBeGreaterThan(0);
+  });
+
+  it("raising the payment by a percent saves interest and time", () => {
+    const result = computeMortgage({
+      ...BASE,
+      prepayments: { paymentIncrease: { type: "percent", value: 10 } }, // +10%
+    });
+    expect(result.comparison!.interestSavedCents).toBeGreaterThan(0);
+    expect(result.comparison!.monthsSaved).toBeGreaterThan(0);
+  });
+
   it("an annual lump sum reduces total interest", () => {
     const result = computeMortgage({
       ...BASE,
@@ -170,6 +277,41 @@ describe("prepayments", () => {
     });
     expect(result.comparison!.interestSavedCents).toBeGreaterThan(0);
     expect(result.withPrepayments!.totalPrepaymentCents).toBe(5_000_000);
+  });
+
+  it("applies the annual lump every year even when a one-off lands earlier that year", () => {
+    const result = computeMortgage({
+      ...BASE,
+      prepayments: {
+        annualLumpSum: { amountCents: 1_000_000, month: 3 }, // $10k every March
+        oneOffLumpSums: [{ date: "2028-01-01", amountCents: 2_000_000 }], // $20k in Jan 2028
+      },
+    });
+    const march = (year: string) =>
+      result.withPrepayments!.schedule.find((e) => e.date.slice(0, 7) === `${year}-03`);
+    // Each March carries the annual lump, including 2028 where a one-off was
+    // already applied in January (the regression this guards against).
+    expect(march("2027")!.prepaymentCents).toBeGreaterThanOrEqual(1_000_000);
+    expect(march("2028")!.prepaymentCents).toBeGreaterThanOrEqual(1_000_000);
+  });
+
+  it("applies the annual lump once a year on top of a per-payment extra", () => {
+    const extra = 10_000;
+    const lump = 1_000_000;
+    const result = computeMortgage({
+      ...BASE,
+      prepayments: {
+        extraPerPaymentCents: extra,
+        annualLumpSum: { amountCents: lump, month: 3 },
+      },
+    });
+    const schedule = result.withPrepayments!.schedule;
+    const lumpMonths = schedule.filter((e) => e.date.slice(5, 7) === "03" && e.balanceCents > 0);
+    // Every March payment adds the lump to the standing per-payment extra...
+    for (const e of lumpMonths) expect(e.prepaymentCents).toBe(extra + lump);
+    // ...and exactly one lump lands per distinct year that has a March payment.
+    const lumpYears = new Set(lumpMonths.map((e) => e.date.slice(0, 4)));
+    expect(lumpMonths.length).toBe(lumpYears.size);
   });
 
   it("warns when an annual prepayment exceeds the privilege limit", () => {

@@ -1,14 +1,30 @@
-// GET /spending/monthly: spending per month per category. Transfers are
-// excluded (is_transfer = false) and only debits count as spending. Grouped in
-// JS by YYYY-MM of the posted date; amounts stay in integer cents.
-import { and, eq } from "drizzle-orm";
-import { schema, type Database } from "@finance/db";
+// GET /spending/monthly: living-expense spending per month per category, in CAD.
+//
+// Reads v_txn_facts (the same classification the Overview uses) so the Spending
+// page and the Overview agree: only overview_class = 'spending' counts, which
+// leaves out own-account transfers, card payments, investments, debt payments,
+// FX conversions and one-offs. Amounts are net_cad_amount_cents, so refunds and
+// installment reversals subtract and USD rows are converted to CAD.
+import { and, eq, gte, lte, sql } from "drizzle-orm";
+import { bigint, date, integer, pgView, text } from "drizzle-orm/pg-core";
+import { type Database } from "@finance/db";
 import { Hono } from "hono";
 import { zValidator } from "@hono/zod-validator";
 import { z } from "zod";
 import type { ApiConfig } from "../config.js";
 import { sessionMiddleware, type AppEnv } from "../session.js";
 import { monthlySpendingResponse } from "../schemas.js";
+
+/** The columns of the existing v_txn_facts view this route reads. */
+const txnFacts = pgView("v_txn_facts", {
+  accountId: integer("account_id"),
+  postedDate: date("posted_date"),
+  month: text("month"),
+  categoryId: integer("category_id"),
+  categoryName: text("category_name"),
+  overviewClass: text("overview_class"),
+  netCadAmountCents: bigint("net_cad_amount_cents", { mode: "number" }),
+}).existing();
 
 const query = z.object({
   from: z.string().optional(),
@@ -22,54 +38,39 @@ export function createSpendingRoutes(db: Database, config: ApiConfig) {
 
   app.get("/monthly", zValidator("query", query), async (c) => {
     const { from, to, accountId } = c.req.valid("query");
+    const conds = [eq(txnFacts.overviewClass, "spending")];
+    if (accountId !== undefined) conds.push(eq(txnFacts.accountId, accountId));
+    if (from) conds.push(gte(txnFacts.postedDate, from));
+    if (to) conds.push(lte(txnFacts.postedDate, to));
 
-    const conds = [
-      eq(schema.transactions.isTransfer, false),
-      eq(schema.transactions.direction, "debit"),
-    ];
-    if (accountId !== undefined) conds.push(eq(schema.transactions.accountId, accountId));
-
+    const total = sql<string>`coalesce(sum(${txnFacts.netCadAmountCents}), 0)`;
     const rows = await db
       .select({
-        postedDate: schema.transactions.postedDate,
-        amountCents: schema.transactions.amountCents,
-        categoryId: schema.transactions.categoryId,
-        categoryName: schema.categories.name,
+        month: txnFacts.month,
+        categoryId: txnFacts.categoryId,
+        categoryName: txnFacts.categoryName,
+        totalCents: total,
       })
-      .from(schema.transactions)
-      .leftJoin(schema.categories, eq(schema.transactions.categoryId, schema.categories.id))
-      .where(and(...conds));
+      .from(txnFacts)
+      .where(and(...conds))
+      .groupBy(txnFacts.month, txnFacts.categoryId, txnFacts.categoryName);
 
-    // Aggregate by month + category in memory.
-    const acc = new Map<
-      string,
-      { month: string; categoryId: number | null; categoryName: string | null; totalCents: number }
-    >();
-    for (const r of rows) {
-      const month = r.postedDate.slice(0, 7);
-      if (from && r.postedDate < from) continue;
-      if (to && r.postedDate > to) continue;
-      const key = `${month}#${r.categoryId ?? "null"}`;
-      const cur = acc.get(key);
-      if (cur) {
-        cur.totalCents += r.amountCents;
-      } else {
-        acc.set(key, {
-          month,
-          categoryId: r.categoryId,
-          categoryName: r.categoryName,
-          totalCents: r.amountCents,
-        });
-      }
-    }
-
-    const outRows = Array.from(acc.values()).sort(
-      (a, b) =>
-        a.month.localeCompare(b.month) ||
-        (b.totalCents - a.totalCents) ||
-        (a.categoryId ?? 0) - (b.categoryId ?? 0),
-    );
-
+    const outRows = rows
+      .map((r) => ({
+        month: r.month ?? "",
+        categoryId: r.categoryId,
+        categoryName: r.categoryName,
+        totalCents: Number(r.totalCents),
+      }))
+      // Keep net-negative category-months (refunds larger than purchases) so the
+      // totals match the Overview exactly; the chart draws them as zero height.
+      .filter((r) => r.month !== "" && r.totalCents !== 0)
+      .sort(
+        (a, b) =>
+          a.month.localeCompare(b.month) ||
+          b.totalCents - a.totalCents ||
+          (a.categoryId ?? 0) - (b.categoryId ?? 0),
+      );
     return c.json(monthlySpendingResponse.parse({ rows: outRows }));
   });
 

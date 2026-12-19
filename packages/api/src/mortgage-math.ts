@@ -334,6 +334,9 @@ export function simulate(input: MortgageInput, withPrepayments: boolean): Mortga
   let amortizationExceeded = false;
 
   const oneOffs = (pre?.oneOffLumpSums ?? []).map((l) => ({ ...l, applied: false }));
+  // Calendar years the annual lump sum has already landed in, so it is applied
+  // exactly once per year independently of any other prepayment that year.
+  const annualLumpYears = new Set<string>();
 
   for (let index = 1; index <= maxPeriods && balance > 0; index++) {
     const date = paymentDate(input.startDate, index, freq);
@@ -375,13 +378,13 @@ export function simulate(input: MortgageInput, withPrepayments: boolean): Mortga
 
     // Lump sums applied to principal this period.
     if (pre?.annualLumpSum) {
+      const year = date.slice(0, 4);
       const month = Number(date.slice(5, 7));
-      const isFirstPeriodOfMonthInYear = // one hit per calendar year, in the chosen month
-        month === pre.annualLumpSum.month &&
-        !schedule.some(
-          (e) => e.date.slice(0, 4) === date.slice(0, 4) && e.prepaymentCents > extraPerPayment,
-        );
-      if (isFirstPeriodOfMonthInYear) prepay += pre.annualLumpSum.amountCents;
+      // One hit per calendar year, at the first payment in the chosen month.
+      if (month === pre.annualLumpSum.month && !annualLumpYears.has(year)) {
+        prepay += pre.annualLumpSum.amountCents;
+        annualLumpYears.add(year);
+      }
     }
     for (const l of oneOffs) {
       if (!l.applied && date >= l.date) {
@@ -489,11 +492,7 @@ function checkPrivilege(input: MortgageInput, run: MortgageRun): PrivilegeWarnin
   }
 
   // Payment-increase cap.
-  if (
-    limits.paymentIncreasePercent &&
-    limits.paymentIncreasePercent > 0 &&
-    pre.paymentIncrease
-  ) {
+  if (limits.paymentIncreasePercent && limits.paymentIncreasePercent > 0 && pre.paymentIncrease) {
     let increasePercent: number;
     if (pre.paymentIncrease.type === "percent") increasePercent = pre.paymentIncrease.value;
     else

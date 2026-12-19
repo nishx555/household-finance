@@ -8,9 +8,10 @@ export default tseslint.config(
       "**/node_modules/**",
       "**/dist/**",
       "**/.next/**",
-      // Preview / e2e build output (distDir via NEXT_DIST_DIR).
+      // Preview / e2e / demo build output (distDir via NEXT_DIST_DIR).
       "**/.next-preview/**",
       "**/.next-e2e/**",
+      "**/.next-demo/**",
       "**/build/**",
       "**/coverage/**",
       "packages/db/migrations/**",
