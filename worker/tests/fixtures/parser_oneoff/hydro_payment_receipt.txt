@@ -1,0 +1,12 @@
+Payment Receipt
+Your payment has been accepted
+Confirmation #
+0000000000
+Payment Type
+Hydro Bill
+Account #
+00000000
+Status
+ACCEPTED
+Payment Amount
+$78.00

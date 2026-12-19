@@ -1,0 +1,6 @@
+Central Health Care
+Sample Invoice
+Invoice number: INV-0000
+Bill to: TEST PATIENT
+Service: Consultation
+Amount due: $120.00

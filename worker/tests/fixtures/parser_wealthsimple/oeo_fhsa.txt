@@ -1,0 +1,32 @@
+ORDER EXECUTION ONLY ACCOUNT
+Wealthsimple Investments Inc.
+201 - 80 Spadina Avenue
+All figures in $CAD unless otherwise specified
+Account No.
+Owner
+Statement Period
+HQ5TEST069CAD
+Jordan Tester
+2025-03-01 - 2025-03-31
+First Home Savings SDI Cash Account
+Portfolio Cash
+Last Statement Cash Balance
+$0.00
+Closing Cash Balance
+$98.00
+Activity - Current period
+Date
+Transaction Description
+Debit ($) Credit ($) Balance ($)
+2025-03-05 DEP
+Non-contribution deposit
+$0.00
+$100.00
+$100.00
+2025-03-20 FEE
+Monthly account fee
+$2.00
+$0.00
+$98.00
+LEVERAGE DISCLOSURE
+Using borrowed money to finance the purchase of securities involves greater risk.

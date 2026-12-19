@@ -1,0 +1,17 @@
+# Local Mac dev overrides. Docker Compose merges this on top of docker-compose.yml
+# automatically. Points the host bind mounts at ./data/* instead of the NAS paths.
+services:
+  postgres:
+    volumes:
+      - ./data/postgres:/var/lib/postgresql/data
+    ports:
+      - "5432:5432"
+
+  api:
+    volumes:
+      - ./data/statements:/data/statements
+
+  worker:
+    volumes:
+      - ./data/statements:/data/statements
+      - ./data/statements/inbox:/data/inbox

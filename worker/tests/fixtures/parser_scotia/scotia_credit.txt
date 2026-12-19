@@ -1,0 +1,20 @@
+Scotia Momentum
+VISA Infinite Card
+Borrowers on this account:
+MR ALEX TESTER
+Statement Period Mar 27, 2025 - Apr 26, 2025
+Statement Date Apr 26, 2025
+Account # 4530 XXXX XXXX 9018
+Payment Due Date May 16, 2025
+New Balance ' = $160.00
+Previous balance, Mar 26/25 $200.00
+Credit limit $5,000.00
+Available credit $4,840.00
+Transactions since your last statement
+REF.# TRANS. DATE POST DATE DETAILS AMOUNT($)
+001 Mar 28 Mar 28 COFFEE SHOP TORONTO ON 50.00
+002 Apr 1 Apr 2 GROCERY MART TORONTO ON 30.00
+003 Apr 10 Apr 10 PAYMENT FROM - *****12*3456 150.00 -
+004 Apr 12 Apr 12 RETURN CREDIT MERCHANT 20.00-
+005 Apr 15 Apr 15 TAXI RIDE TORONTO ON 25.00
+006 Apr 15 Apr 15 TAXI RIDE TORONTO ON 25.00

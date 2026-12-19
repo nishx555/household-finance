@@ -1,0 +1,1 @@
+ALTER TYPE "public"."account_owner" ADD VALUE 'unknown';

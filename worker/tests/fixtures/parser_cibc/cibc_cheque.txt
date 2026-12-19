@@ -1,0 +1,30 @@
+CIBC Account Statement
+JORDAN TESTER
+ALEX TESTER
+For April 1 to April 30, 2025
+Account number
+54-00000
+Branch transit number
+00000
+Account summary
+Opening balance on April 1, 2025
+$2,000.00
+Withdrawals
+-
+640.00
+Deposits
++
+900.00
+Closing balance on April 30, 2025
+=
+$2,260.00
+Transaction details
+Date Description Withdrawals ($) Deposits ($) Balance ($)
+April 1 Opening balance $2,000.00
+April 2 INTERNET TRANSFER 000000111 300.00 1,700.00
+April 5 E-TRANSFER 000000222 900.00 2,600.00
+Jordan Tester
+April 9 INTERNET TRANSFER 000000333 300.00 2,300.00
+April 20 SERVICE CHARGE 40.00 2,260.00
+Record-keeping
+April 30 Closing balance $2,260.00

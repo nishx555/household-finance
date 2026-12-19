@@ -1,0 +1,29 @@
+Scotiabank
+MR ALEX TESTER
+2000-00 EXAMPLE AVE
+MISSISSAUGA ON  L0L 0L0
+Your account number:
+12345 67890 11
+www.scotiabank.com
+Your Preferred Package account summary
+Opening Balance on March 1, 2025
+$1,000.00
+Minus total withdrawals
+$210.00
+Plus total deposits
+$700.00
+Closing Balance on March 31, 2025
+$1,490.00
+Here's what happened in your account this statement period
+Date Transactions withdrawn ($) deposited ($) Balance ($)
+Mar 1 Opening Balance 1,000.00
+Mar 2 Payroll deposit 500.00 1,500.00
+Mar 5 Hydro bill payment 120.00 1,380.00
+Interac
+Mar 10 Grocery store 80.00 1,300.00
+Mar 15 Interac e-transfer deposit 200.00 1,500.00
+Mar 20 Coffee shop 5.00 1,495.00
+Mar 20 Coffee shop 5.00 1,490.00
+Mar 25 Service charge 0.00 1,490.00
+Monthly Fees
+Mar 31 Closing Balance $1,490.00

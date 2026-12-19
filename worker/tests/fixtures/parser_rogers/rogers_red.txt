@@ -1,0 +1,37 @@
+Website
+www.rogersbank.com
+Account Number
+XXXX XXXX XXXX 0000
+Account Holder ALEX TESTER
+Statement Period Feb 15, 2026 - Mar 14, 2026
+Account Details
+Minimum payment
+$10.00
+Payment due date
+Apr 6, 2026
+Credit limit
+$1,000.00
+Amount Due
+$45.00
+Calculating your balance
+Previous balance
+$100.00
+Payments & credits
+$130.00
+New purchases & debits
+$75.00
+Cash advances
+$0.00
+Fees
+$0.00
+Interest
+$0.00
+New Balance
+$45.00
+Transaction Details
+Trans Date Post Date Description Amount ($)
+Feb 21 Feb 23 Cash Back / Remises Rebate ON -5.00
+Feb 24 Feb 25 GROCERY STORE TORONTO ON 55.00
+Mar 2 Mar 3 PAYMENT THANK YOU -125.00
+Mar 10 Mar 10 COFFEE SHOP TORONTO ON 10.00
+Mar 10 Mar 10 COFFEE SHOP TORONTO ON 10.00

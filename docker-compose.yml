@@ -1,0 +1,64 @@
+services:
+  postgres:
+    image: postgres:16
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: ${POSTGRES_DB}
+    volumes:
+      - ${PG_DATA_PATH:-/volume1/finance-app-data/postgres}:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER} -d ${POSTGRES_DB}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  api:
+    build:
+      context: .
+      dockerfile: packages/api/Dockerfile
+    restart: unless-stopped
+    environment:
+      DATABASE_URL: ${DATABASE_URL}
+      SESSION_SECRET: ${SESSION_SECRET}
+      TOTP_ISSUER: ${TOTP_ISSUER}
+      PDF_STORE_PATH: /data/statements
+      WEB_ORIGIN: ${WEB_ORIGIN:-http://localhost:3000}
+      COOKIE_SECURE: ${COOKIE_SECURE:-true}
+    depends_on:
+      postgres:
+        condition: service_healthy
+    volumes:
+      - ${PDF_STORE_PATH:-/volume1/finance-app-data/statements}:/data/statements
+    ports:
+      - "3001:3001"
+
+  web:
+    build:
+      context: .
+      dockerfile: packages/web/Dockerfile
+      args:
+        # The web client calls same-origin /api/* which Next rewrites to the API.
+        API_PROXY_TARGET: http://api:3001
+    restart: unless-stopped
+    depends_on:
+      - api
+    ports:
+      - "3000:3000"
+
+  worker:
+    build:
+      context: ./worker
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    environment:
+      DATABASE_URL: ${DATABASE_URL}
+      PDF_STORE_PATH: /data/statements
+      WATCH_DIR: /data/inbox
+    depends_on:
+      postgres:
+        condition: service_healthy
+    volumes:
+      - ${PDF_STORE_PATH:-/volume1/finance-app-data/statements}:/data/statements
+      - ${WATCH_DIR:-/volume1/finance-app-data/statements/inbox}:/data/inbox

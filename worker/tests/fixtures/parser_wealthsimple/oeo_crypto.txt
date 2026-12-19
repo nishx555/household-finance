@@ -1,0 +1,32 @@
+Wealthsimple Investments Inc.
+ORDER EXECUTION ONLY ACCOUNT
+Cash balances held at Wealthsimple Investments Inc. related to Crypto Trading accounts are not protected by CIPF.
+Account No.
+Owner
+Statement Period
+HQ4TESTQ13CAD
+Alex Tester
+2023-05-01 - 2023-05-31
+Cash Account
+Portfolio Cash
+Last Statement Cash Balance
+$0.00
+Closing Cash Balance
+$0.00
+Activity - Current period
+Date
+Transaction Description
+Charged ($)
+Credit ($)
+Balance ($)
+2023-05-03 WD
+Withdrawal (executed at 2023-05-03)
+$35.55
+$0.00
+-35.55
+2023-05-04 CONT
+Contribution (executed at 2023-05-04)
+$0.00
+$35.55
+0.00
+LEVERAGE DISCLOSURE

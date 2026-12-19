@@ -1,0 +1,7 @@
+Lufthansa
+Your booking confirmation
+Booking code: ABCDEF
+Passenger: TEST TRAVELLER
+Flight LH123 Toronto (YYZ) to Frankfurt (FRA)
+Departure: 2026-07-01 18:30
+Total fare: 1,234.56 EUR

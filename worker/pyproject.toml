@@ -1,0 +1,29 @@
+[project]
+name = "finance-ingest"
+version = "0.1.0"
+description = "PDF statement ingestion worker for the self-hosted finance app."
+requires-python = ">=3.12"
+dependencies = [
+    "pymupdf>=1.24",
+    "pdfplumber>=0.11",
+    "psycopg[binary]>=3.2",
+    "watchdog>=4.0",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=8.3",
+]
+
+[project.scripts]
+finance-ingest = "finance_ingest.cli:main"
+
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools.packages.find]
+include = ["finance_ingest*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

@@ -1,0 +1,13 @@
+ScotiaLine Personal Line of Credit
+Borrowers on this account:
+MR ALEX TESTER
+Statement Period Feb 23, 2025 - Mar 22, 2025
+Statement Date Mar 22, 2025
+Account # 4537 XXXX XXXX 7777
+New Balance ' = $2,048.29
+Previous balance, Feb 22/25 $2,100.00
+Credit limit $10,000.00
+Transactions since your last statement
+REF.# TRANS. DATE POST DATE DETAILS AMOUNT($)
+001 Feb 23 Feb 23 PAYMENT FROM - *****12*3456 100.00 -
+002 Mar 22 Mar 22 INTEREST CHARGES-CASH 48.29

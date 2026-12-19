@@ -1,0 +1,17 @@
+Wealthsimple
+Chequing monthly statement
+Jun 1 - Jun 30, 2025
+Jordan Tester
+Account number: 28945368
+Your June summary
+JUN 1 BALANCE
+$1,000.00
+JUN 30 BALANCE
+$1,000.00
+Activity
+DATE
+POSTED DATE
+DESCRIPTION
+AMOUNT (CAD)
+BALANCE (CAD)
+Wealthsimple Payments Inc., 400 - 80 Spadina Ave, Toronto, ON, M5V 2J4

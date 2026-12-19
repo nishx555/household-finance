@@ -1,0 +1,46 @@
+Your account at a glance
+Previous balance
+$200.00
+Payments
+$100.00
+Other credits
+0.00
+Total credits
+-
+$100.00
+Purchases
+58.00
+Cash advances
+0.00
+Interest
+2.00
+Fees
+0.00
+Total charges
++
+$60.00
+Total balance
+=
+$160.00
+Your payment due this month
+Amount Due
+$160.00
+ALEX TESTER
+Account number
+5268 XXXX XXXX 0000
+Statement Date
+May 23, 2025
+May statement period
+April 24 to May 23, 2025
+CIBC Costco World Mastercard
+Transactions from April 24 to May 23, 2025
+Your payments
+Trans date Post date Description Amount($)
+May 03 May 06 PAYMENT THANK YOU/PAIEMENT MERCI 100.00
+Total payments $100.00
+Your new charges and credits
+Trans date Post date Description Spend Categories Amount($)
+Apr 26 Apr 29 UNCLE TETSU SQUARE ONE MISSISSAUGA ON Restaurants 50.00
+Apr 27 Apr 29 COSTCO WHOLESALE MISSISSAUGA ON Retail 8.00
+Your interest
+May 23 May 23 REGULAR PURCHASES 20.75% 2.00

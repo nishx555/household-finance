@@ -1,0 +1,26 @@
+CIBC Account Statement
+JORDAN TESTER
+ALEX TESTER
+eAdvantage Savings Account
+For April 1 to April 30, 2025
+Account number
+66-11111
+Branch transit number
+00000
+Account summary
+Opening balance on April 1, 2025
+$5,000.00
+Withdrawals
+-
+0.00
+Deposits
++
+12.50
+Closing balance on April 30, 2025
+=
+$5,012.50
+Transaction details
+Date Description Withdrawals ($) Deposits ($) Balance ($)
+April 1 Opening balance $5,000.00
+April 30 INTEREST PAID 12.50 5,012.50
+April 30 Closing balance $5,012.50

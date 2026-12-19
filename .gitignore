@@ -1,0 +1,53 @@
+# Secrets & environment
+.env
+.env.*
+!.env.example
+
+# Data stores (never commit real financial data)
+data/
+pdf_store/
+statements/
+inbox/
+docs/import-report.md
+
+# Statement files
+*.pdf
+
+# Real / private fixtures
+**/fixtures/real/
+**/*.real.*
+
+# Node
+node_modules/
+dist/
+build/
+.next/
+.next-e2e/
+out/
+coverage/
+*.tsbuildinfo
+.turbo/
+
+# Playwright test output (screenshots may contain real imported data)
+test-results/
+playwright-report/
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+*.egg-info/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# OS / editor
+.DS_Store
+*.log
+# Next.js preview / e2e / demo build dirs (NEXT_DIST_DIR); build output, never committed.
+.next-preview/
+.next-e2e/
+.next-demo/
+# Demo screenshot capture output (the published PNGs live in docs/screenshots/).
+packages/web/test-results-demo/

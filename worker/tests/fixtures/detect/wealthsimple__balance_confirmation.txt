@@ -1,0 +1,4 @@
+Wealthsimple
+BALANCE_CONFIRMATION
+This letter confirms the balance of your account
+Account ending 0000
