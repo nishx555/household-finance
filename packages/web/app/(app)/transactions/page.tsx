@@ -7,6 +7,7 @@ import { getAccounts, getCategories, getTransactions, patchTransaction } from "@
 import { formatDate, formatMoney, maskedLabel } from "@/lib/format";
 import type { Category, Transaction, TransactionQuery } from "@/lib/types";
 import { useQuery } from "@/lib/use-query";
+import { ApplySimilarDialog } from "@/components/apply-similar";
 import { PageHeading } from "@/components/page-heading";
 import { QueryBoundary } from "@/components/query-boundary";
 import { Badge } from "@/components/ui/badge";
@@ -360,6 +361,50 @@ function useTransactionActions(txn: Transaction, onChanged: () => void) {
   return { saving, signedCents, setCategory, toggleTransfer, accountText, accountName };
 }
 
+/** A merchant pattern to pre-fill "Apply to all similar", derived from the txn. */
+function suggestPattern(txn: Transaction): string {
+  return (txn.merchant ?? txn.description ?? "")
+    .toUpperCase()
+    .replace(/^[\s^*#]+/, "")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+/** "Learn from me": apply this transaction's category to every similar row. */
+function ApplySimilarTrigger({
+  txn,
+  categories,
+  onChanged,
+}: {
+  txn: Transaction;
+  categories: Category[];
+  onChanged: () => void;
+}) {
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      <Button
+        type="button"
+        size="sm"
+        variant="outline"
+        onClick={() => setOpen(true)}
+        aria-label={`Apply to all similar to ${txn.description}`}
+      >
+        Apply to similar
+      </Button>
+      <ApplySimilarDialog
+        open={open}
+        onClose={() => setOpen(false)}
+        categories={categories}
+        initialPattern={suggestPattern(txn)}
+        initialCategoryId={txn.categoryId}
+        sampleDescription={txn.description}
+        onApplied={onChanged}
+      />
+    </>
+  );
+}
+
 function CategorySelect({
   txn,
   categories,
@@ -446,6 +491,7 @@ function TransactionCard({
           {txn.isTransfer ? "Transfer" : "Mark transfer"}
         </Button>
       </div>
+      <ApplySimilarTrigger txn={txn} categories={categories} onChanged={onChanged} />
       {txn.txnType && (
         <div className="text-muted-foreground text-[11px]">
           {txn.txnType.replace(/_/g, " ")}
@@ -491,9 +537,12 @@ function TransactionRow({
       </td>
       <td className="px-2 py-2">
         <CategorySelect txn={txn} categories={categories} saving={saving} onChange={setCategory} />
-        {txn.categorySource === "manual" && (
-          <span className="text-muted-foreground mt-1 block text-[10px]">manual</span>
-        )}
+        <div className="mt-1 flex items-center gap-2">
+          {txn.categorySource === "manual" && (
+            <span className="text-muted-foreground text-[10px]">manual</span>
+          )}
+          <ApplySimilarTrigger txn={txn} categories={categories} onChanged={onChanged} />
+        </div>
       </td>
       <td className="text-muted-foreground truncate px-2 py-2 text-xs">
         {txn.txnType ? txn.txnType.replace(/_/g, " ") : "—"}

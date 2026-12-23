@@ -6,12 +6,15 @@ import { usePathname, useRouter } from "next/navigation";
 import {
   Banknote,
   FileText,
+  Gauge,
   LayoutDashboard,
   LineChart as LineChartIcon,
+  ListChecks,
   ListOrdered,
   MoreHorizontal,
   PiggyBank,
   Receipt,
+  Repeat,
   Home,
   SlidersHorizontal,
   Target,
@@ -28,11 +31,14 @@ const ITEMS = [
   { href: "/income", label: "Income", icon: Banknote },
   { href: "/transactions", label: "Txns", icon: ListOrdered },
   { href: "/spending", label: "Spending", icon: PiggyBank },
+  { href: "/budgets", label: "Budgets", icon: Gauge },
   { href: "/bills", label: "Bills", icon: Receipt },
+  { href: "/recurring", label: "Recurring", icon: Repeat },
   { href: "/mortgage", label: "Mortgage", icon: Home },
   { href: "/savings", label: "Savings", icon: Target },
   { href: "/documents", label: "Docs", icon: FileText },
   { href: "/rules", label: "Rules", icon: SlidersHorizontal },
+  { href: "/review", label: "Needs review", icon: ListChecks },
 ] as const;
 
 // The phone tab bar fits four tabs plus "More"; the rest live in the More sheet.

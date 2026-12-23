@@ -134,15 +134,19 @@ Then initialise the database (one-off, from a machine with the repo and
 
 ```bash
 sudo docker compose exec -T postgres psql -U finance -d finance -c '\dt'   # sanity
-npm run db:migrate         # applies tables + the reporting views
-npm run db:seed            # categories, starter rules, default fx rate
+# The API image has packages/ + node_modules/ but NO root package.json, so run
+# the db package's binaries directly with npx (never `npm run ...`, which fails
+# with ENOENT /app/package.json):
+sudo docker compose exec -T -w /app/packages/db api npx --no-install drizzle-kit migrate  # tables + reporting views
+sudo docker compose exec -T -w /app/packages/db api npx --no-install tsx src/seed.ts      # categories, starter rules (syncs any missing), default fx rate
 npm run create-user -w packages/db -- you@example.com     # user #1 (prompts for password)
 npm run create-user -w packages/db -- partner@example.com # user #2
 ```
 
-> `db:migrate`/`db:seed`/`create-user` need Node + the repo. Run them from the
-> Mac with `DATABASE_URL` pointed at the NAS, or add a short-lived one-off
-> container. The web app (`:3000`) and API (`:3001`) should answer once up.
+> Migrate/seed run inside the `api` container as shown (it has Node + the db
+> package). `create-user` needs the repo: run it from the Mac with `DATABASE_URL`
+> pointed at the NAS. The web app (`:3000`) and API (`:3001`) should answer once
+> up. The seed runs safely on every deploy and syncs any missing starter rules.
 
 ## 6. Two users and TOTP ⚠️
 
@@ -163,12 +167,13 @@ Copy the PDFs into the store/inbox and bulk-import once:
 # Then run the bulk import inside the worker container:
 sudo docker compose exec worker finance-ingest ingest-folder /data/inbox \
   --store /data/statements --report /data/statements/import-report.md
-# Apply the category rules:
-curl -X POST https://<nas>.<tailnet>.ts.net/api/rules/apply   # once logged in
 ```
 
+Transfer matching and the category rules are applied automatically after the
+import (and after every parsed document), so there is no manual re-apply step.
 New PDFs dropped into `.../statements/inbox` afterwards are picked up
-automatically by the running `worker` service (the job loop / watcher).
+automatically by the running `worker` service (the job loop / inbox watcher),
+and get the same automatic processing.
 
 ## 8. Private access with Tailscale ⚠️ (run on the NAS)
 
@@ -204,7 +209,9 @@ Update:
 # On the NAS:
 sudo docker compose pull            # only if using a registry
 sudo docker compose up -d           # recreates changed containers
-npm run db:migrate                  # apply any new migrations (forward-only)
+# Apply any new migrations (forward-only). Run in the api container with npx,
+# not `npm run` (the image has no root package.json):
+sudo docker compose exec -T -w /app/packages/db api npx --no-install drizzle-kit migrate
 ```
 
 Rollback:

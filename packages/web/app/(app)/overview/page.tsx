@@ -6,6 +6,8 @@ import { useRouter } from "next/navigation";
 import Link from "next/link";
 
 import { getOverview, getReports } from "@/lib/api";
+import { getBudgets } from "@/lib/budgets";
+import type { BudgetLine, BudgetStatus, BudgetsResponse } from "@/lib/budgets-types";
 import { compactMoney, formatMonth, formatMoney, formatPercent } from "@/lib/format";
 import type {
   Overview,
@@ -26,6 +28,7 @@ import { useQuery } from "@/lib/use-query";
 import { GroupedBarChart, type GroupedBarDatum } from "@/components/charts/grouped-bar-chart";
 import { PageHeading } from "@/components/page-heading";
 import { QueryBoundary } from "@/components/query-boundary";
+import { RecurringUpcomingWidget } from "@/components/recurring-upcoming-widget";
 import { TimelineControl } from "@/components/timeline-control";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -63,12 +66,14 @@ function viewCurrency(view: View): string {
 }
 
 export default function OverviewPage() {
-  const query = useQuery(() => Promise.all([getOverview(), getReports()]), []);
+  const query = useQuery(() => Promise.all([getOverview(), getReports(), getBudgets()]), []);
   return (
     <>
       <PageHeading title="Overview" subtitle="Income, spending and savings over time." />
       <QueryBoundary query={query}>
-        {([data, reports]) => <OverviewView data={data} reports={reports} />}
+        {([data, reports, budgets]) => (
+          <OverviewView data={data} reports={reports} budgets={budgets} />
+        )}
       </QueryBoundary>
     </>
   );
@@ -107,7 +112,15 @@ const COLUMNS = [
   { key: "rate", defaultWidth: 56, minWidth: 48 },
 ];
 
-function OverviewView({ data, reports }: { data: Overview; reports: ReportsSections }) {
+function OverviewView({
+  data,
+  reports,
+  budgets,
+}: {
+  data: Overview;
+  reports: ReportsSections;
+  budgets: BudgetsResponse;
+}) {
   const router = useRouter();
   const [viewValue, setViewValue] = useState("cad:all");
   const [grouping, setGrouping] = useState<Grouping>("month");
@@ -241,6 +254,10 @@ function OverviewView({ data, reports }: { data: Overview; reports: ReportsSecti
         showTransfers={showTransfers}
         onToggleTransfers={() => setShowTransfers((s) => !s)}
       />
+
+      <BudgetsWidget budgets={budgets} />
+
+      <RecurringUpcomingWidget />
 
       <IncomeBreakdownCard reports={reports} />
 
@@ -509,6 +526,88 @@ function IncomeBreakdownCard({ reports }: { reports: ReportsSections }) {
               </Link>
             ))}
           </dl>
+        )}
+      </CardContent>
+    </Card>
+  );
+}
+
+// Compact Budgets widget: the overall month-to-date progress plus the categories
+// that are over or at risk, linking through to the full Budgets page.
+const BUDGET_BAR_COLOR: Record<BudgetStatus, string> = {
+  over: "bg-destructive",
+  at_risk: "bg-amber-500",
+  on_track: "bg-primary",
+  none: "bg-muted-foreground/40",
+};
+
+function BudgetMiniBar({ line }: { line: BudgetLine }) {
+  if (line.budgetCents == null || line.budgetCents <= 0) return null;
+  const pct = Math.min(100, Math.max(0, (line.spentCents / line.budgetCents) * 100));
+  return (
+    <div className="bg-muted h-2 w-full overflow-hidden rounded-full">
+      <div
+        className={`${BUDGET_BAR_COLOR[line.status]} h-full rounded-full`}
+        style={{ width: `${pct}%` }}
+      />
+    </div>
+  );
+}
+
+function BudgetsWidget({ budgets }: { budgets: BudgetsResponse }) {
+  const overall = budgets.overall;
+  const flagged = budgets.categories
+    .filter((c) => c.budgetCents != null && (c.status === "over" || c.status === "at_risk"))
+    .slice(0, 3);
+  const anyBudget =
+    overall.budgetCents != null || budgets.categories.some((c) => c.budgetCents != null);
+
+  return (
+    <Card data-overview-budgets>
+      <CardHeader className="flex-row items-center justify-between gap-2">
+        <CardTitle className="text-base">Budgets · {formatMonth(budgets.month)}</CardTitle>
+        <Link href="/budgets" className="text-primary text-sm font-normal hover:underline">
+          View budgets →
+        </Link>
+      </CardHeader>
+      <CardContent className="space-y-3">
+        {!anyBudget ? (
+          <p className="text-muted-foreground text-sm">
+            No budgets set yet. Set monthly budgets to track your spending.
+          </p>
+        ) : (
+          <>
+            {overall.budgetCents != null && (
+              <div className="space-y-1">
+                <div className="flex items-center justify-between text-sm">
+                  <span className="text-muted-foreground">Overall</span>
+                  <span className="tabular-nums">
+                    {formatMoney(overall.spentCents, budgets.currency)} /{" "}
+                    {formatMoney(overall.budgetCents, budgets.currency)}
+                  </span>
+                </div>
+                <BudgetMiniBar line={overall} />
+              </div>
+            )}
+            {flagged.length > 0 ? (
+              <ul className="space-y-1.5">
+                {flagged.map((c) => (
+                  <li key={c.categoryId} className="space-y-1">
+                    <div className="flex items-center justify-between text-xs">
+                      <span className="truncate">{c.categoryName}</span>
+                      <span className="text-muted-foreground tabular-nums">
+                        {formatMoney(c.spentCents, budgets.currency)} /{" "}
+                        {formatMoney(c.budgetCents ?? 0, budgets.currency)}
+                      </span>
+                    </div>
+                    <BudgetMiniBar line={c} />
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p className="text-muted-foreground text-xs">All budgeted categories are on track.</p>
+            )}
+          </>
         )}
       </CardContent>
     </Card>

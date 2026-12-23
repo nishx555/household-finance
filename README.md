@@ -202,8 +202,12 @@ DATABASE_URL=postgres://finance:finance@localhost:5432/finance \
 
 Uploaded files (web drag-and-drop or `POST /upload`) land as `pending`
 documents; the worker (`finance-ingest run-worker`, the compose `worker` service)
-parses them, and `finance-ingest watch <dir>` ingests any PDF dropped into the
-inbox. After an import, apply the category rules with `POST /rules/apply`.
+parses them and also watches `WATCH_DIR` (`/data/inbox`) for dropped PDFs. After
+every parsed document — upload, `run-worker`, `ingest-folder` or an inbox drop —
+the worker automatically runs transfer matching and the category rules for the
+whole table, so you no longer have to re-apply rules by hand. To force a re-run
+(e.g. after editing rules), use `finance-ingest apply-rules` or `POST
+/rules/apply`; both produce identical results and never overwrite manual rows.
 
 To replace one document's data after a parser fix (dedupe keys are
 content-derived, so a corrected parser will not overwrite old rows):

@@ -21,9 +21,11 @@ import {
   text,
   timestamp,
   unique,
+  uniqueIndex,
   varchar,
   type AnyPgColumn,
 } from "drizzle-orm/pg-core";
+import { sql } from "drizzle-orm";
 
 // A flexible, forward-compatible bag for any parsed field that does not yet have
 // its own typed column. Lets the parsers keep *all* data they can extract
@@ -119,6 +121,11 @@ export const ruleField = pgEnum("rule_field", ["description", "merchant"]);
 // fixes a monthly contribution and the app solves the months/years to the goal
 // ("contribution").
 export const savingsGoalMode = pgEnum("savings_goal_mode", ["target_date", "contribution"]);
+
+// A user's decision on a detected recurring charge / subscription (Recurring
+// page). 'confirmed' keeps it, 'ignored' hides it; a row may also carry only a
+// rename (display_name) with no decision.
+export const recurringDecision = pgEnum("recurring_decision", ["confirmed", "ignored"]);
 
 // ---------------------------------------------------------------------------
 // Tables
@@ -429,6 +436,47 @@ export const savingsGoalAccounts = pgTable(
     index("savings_goal_accounts_goal_id_idx").on(table.goalId),
   ],
 );
+
+// Monthly budgets (Budgets page). One row per budgeted category plus at most one
+// overall monthly budget (category_id NULL = the whole living-expense total).
+// amount_cents is the monthly limit in integer cents; spend is measured against
+// v_txn_facts living expenses (overview_class = 'spending', net CAD). The two
+// partial unique indexes enforce one budget per category and a single overall
+// row. User data; never reset by re-imports and never seeded with real figures.
+export const budgets = pgTable(
+  "budgets",
+  {
+    id: serial("id").primaryKey(),
+    categoryId: integer("category_id").references(() => categories.id, { onDelete: "cascade" }),
+    amountCents: bigint("amount_cents", { mode: "number" }).notNull(),
+    currency: char("currency", { length: 3 }).notNull().default("CAD"),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (table) => [
+    uniqueIndex("budgets_category_key")
+      .on(table.categoryId)
+      .where(sql`${table.categoryId} IS NOT NULL`),
+    uniqueIndex("budgets_overall_key")
+      .on(table.categoryId)
+      .where(sql`${table.categoryId} IS NULL`),
+  ],
+);
+
+// The user's confirm / ignore / rename decision for one detected recurring
+// charge, keyed by its normalised merchant key (the detection runs live over
+// transactions and bills; only the decisions are stored). merchant_key is
+// runtime-derived from the user's own data — never seeded. User data; never
+// reset by re-imports.
+export const recurringItems = pgTable("recurring_items", {
+  id: serial("id").primaryKey(),
+  merchantKey: text("merchant_key").notNull().unique(),
+  // null = detected but neither confirmed nor ignored (a rename-only row).
+  decision: recurringDecision("decision"),
+  displayName: text("display_name"),
+  createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
+});
 
 export const categoryRules = pgTable("category_rules", {
   id: serial("id").primaryKey(),

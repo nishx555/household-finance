@@ -5,7 +5,10 @@ Commands:
                          write the masked import report.
   watch <dir>            Watch an inbox folder and ingest new PDFs as they land.
   run-worker             Long-running loop: process documents.parse_status =
-                         'pending' (what the API upload endpoint enqueues).
+                         'pending' (what the API upload endpoint enqueues) AND
+                         watch WATCH_DIR (/data/inbox) for dropped PDFs.
+  apply-rules            Apply the category rules to every non-manual
+                         transaction (identical to POST /rules/apply).
   reimport <doc_id>      Delete a document's derived rows and re-parse it (lets a
                          corrected parser replace wrong data). See the README.
   delete-data <doc_id>   Delete a document's derived rows (transactions,
@@ -20,13 +23,31 @@ from __future__ import annotations
 import argparse
 import os
 import sys
+import threading
 import time
 
-from . import db, enrich, extract as extract_mod, pipeline, registry, report_accuracy, transfers
+from . import db, enrich, extract as extract_mod, pipeline, registry, report_accuracy, rules, transfers
 from .report import render_report
 
 DEFAULT_STORE = os.environ.get("PDF_STORE_PATH", "./data/statements")
 DEFAULT_REPORT = os.environ.get("IMPORT_REPORT_PATH", "docs/import-report.md")
+DEFAULT_WATCH_DIR = os.environ.get("WATCH_DIR", "/data/inbox")
+
+# Serialises the whole-table post-ingest rewrite (match-transfers + category
+# rules) so the inbox-watcher thread and the pending-document poll loop in
+# run-worker never run it concurrently.
+_post_ingest_lock = threading.Lock()
+
+
+def _make_observer():
+    """A watchdog observer, falling back to polling on filesystems where the
+    native backend fails (NAS virtiofs/SMB)."""
+    try:
+        from watchdog.observers import Observer
+        return Observer()
+    except Exception:  # noqa: BLE001
+        from watchdog.observers.polling import PollingObserver
+        return PollingObserver()
 
 
 def _iter_pdfs(root: str):
@@ -48,6 +69,10 @@ def cmd_ingest_folder(args: argparse.Namespace) -> int:
             outcomes.append(outcome)
             if i % 25 == 0 or i == len(paths):
                 print(f"  processed {i}/{len(paths)}")
+        # Auto post-processing (same as the "Re-apply rules" button): pair
+        # transfer legs then apply the category rules across the table.
+        if any(o.status == "parsed" for o in outcomes):
+            rules.run_post_ingest(conn)
     report = render_report(outcomes, args.path)
     report_path = args.report or DEFAULT_REPORT
     os.makedirs(os.path.dirname(os.path.abspath(report_path)), exist_ok=True)
@@ -59,44 +84,123 @@ def cmd_ingest_folder(args: argparse.Namespace) -> int:
     return 0
 
 
+def _run_post_ingest_locked() -> None:
+    """Run the whole-table post-ingest rewrite on its own connection, serialised
+    against the inbox watcher so the two never collide."""
+    with _post_ingest_lock:
+        with db.connect() as conn:
+            rules.run_post_ingest(conn)
+
+
+def _ingest_inbox_file(path: str, store_dir: str) -> None:
+    """Ingest one dropped inbox PDF (idempotent on file_hash) and, if it parsed,
+    run the post-ingest rewrite. Serialised with the poll loop via the lock."""
+    with _post_ingest_lock:
+        with db.connect() as conn:
+            outcome = pipeline.ingest_file(conn, path, store_dir=store_dir)
+        print(f"  inbox: {outcome.name} -> {outcome.status}")
+        if outcome.status == "parsed":
+            with db.connect() as conn:
+                rules.run_post_ingest(conn)
+
+
+def _sweep_inbox(watch_dir: str, store_dir: str) -> int:
+    """Ingest PDFs already present in the inbox at startup (idempotent on
+    file_hash). Returns how many parsed."""
+    parsed = 0
+    with db.connect() as conn:
+        for path in _iter_pdfs(watch_dir):
+            outcome = pipeline.ingest_file(conn, path, store_dir=store_dir)
+            print(f"  inbox: {outcome.name} -> {outcome.status}")
+            if outcome.status == "parsed":
+                parsed += 1
+    return parsed
+
+
+def _process_pending_once(store_dir: str) -> int:
+    """Process documents.parse_status='pending' once. Returns the count
+    processed (so the caller knows whether to run the post-ingest rewrite)."""
+    processed = 0
+    with db.connect() as conn:
+        pending = db.fetch_pending_documents(conn)
+        for doc in pending:
+            path = doc.get("stored_path") or doc.get("original_path")
+            if not path or not os.path.exists(path):
+                db.update_document_status(
+                    conn, doc["id"], parse_status="failed",
+                    error_reason="stored file not found",
+                )
+                conn.commit()
+                continue
+            extracted = extract_mod.extract(path)
+            try:
+                pipeline.process_extracted(
+                    conn, extracted, source_path=path, store_dir=store_dir,
+                    document_id=doc["id"],
+                )
+                conn.commit()
+            except Exception as exc:  # noqa: BLE001
+                conn.rollback()
+                db.update_document_status(
+                    conn, doc["id"], parse_status="failed",
+                    error_reason=f"ingest error: {exc}",
+                )
+                conn.commit()
+            processed += 1
+            print(f"  processed document #{doc['id']} ({doc['original_name']})")
+    return processed
+
+
 def cmd_run_worker(args: argparse.Namespace) -> int:
     registry.load_parsers()
     store_dir = os.environ.get("PDF_STORE_PATH", DEFAULT_STORE)
+    watch_dir = os.environ.get("WATCH_DIR", DEFAULT_WATCH_DIR)
     interval = args.interval
-    print(f"Worker loop started (interval={interval}s). Watching documents.parse_status='pending'.")
-    while True:
-        try:
-            with db.connect() as conn:
-                pending = db.fetch_pending_documents(conn)
-                for doc in pending:
-                    path = doc.get("stored_path") or doc.get("original_path")
-                    if not path or not os.path.exists(path):
-                        db.update_document_status(
-                            conn, doc["id"], parse_status="failed",
-                            error_reason="stored file not found",
-                        )
-                        conn.commit()
-                        continue
-                    extracted = extract_mod.extract(path)
-                    try:
-                        pipeline.process_extracted(
-                            conn, extracted, source_path=path, store_dir=store_dir,
-                            document_id=doc["id"],
-                        )
-                        conn.commit()
-                    except Exception as exc:  # noqa: BLE001
-                        conn.rollback()
-                        db.update_document_status(
-                            conn, doc["id"], parse_status="failed",
-                            error_reason=f"ingest error: {exc}",
-                        )
-                        conn.commit()
-                    print(f"  processed document #{doc['id']} ({doc['original_name']})")
-        except Exception as exc:  # noqa: BLE001 - keep the loop alive
-            print(f"worker loop error: {exc}", file=sys.stderr)
-        if args.once:
-            return 0
-        time.sleep(interval)
+    os.makedirs(watch_dir, exist_ok=True)
+    print(
+        f"Worker loop started (interval={interval}s). Watching "
+        f"documents.parse_status='pending' and the inbox {watch_dir}."
+    )
+
+    # Ingest anything already sitting in the inbox, then settle the table.
+    try:
+        if _sweep_inbox(watch_dir, store_dir) > 0:
+            _run_post_ingest_locked()
+    except Exception as exc:  # noqa: BLE001 - never abort startup on a bad file
+        print(f"inbox sweep error: {exc}", file=sys.stderr)
+
+    observer = None
+    if not args.once:
+        from watchdog.events import FileSystemEventHandler
+
+        class _Handler(FileSystemEventHandler):
+            def on_created(self, event):
+                if event.is_directory or not str(event.src_path).lower().endswith(".pdf"):
+                    return
+                time.sleep(1)  # let the file finish copying
+                try:
+                    _ingest_inbox_file(event.src_path, store_dir)
+                except Exception as exc:  # noqa: BLE001 - keep the watcher alive
+                    print(f"inbox watch error: {exc}", file=sys.stderr)
+
+        observer = _make_observer()
+        observer.schedule(_Handler(), watch_dir, recursive=False)
+        observer.start()
+
+    try:
+        while True:
+            try:
+                if _process_pending_once(store_dir) > 0:
+                    _run_post_ingest_locked()
+            except Exception as exc:  # noqa: BLE001 - keep the loop alive
+                print(f"worker loop error: {exc}", file=sys.stderr)
+            if args.once:
+                return 0
+            time.sleep(interval)
+    finally:
+        if observer is not None:
+            observer.stop()
+            observer.join()
 
 
 def cmd_watch(args: argparse.Namespace) -> int:
@@ -107,21 +211,15 @@ def cmd_watch(args: argparse.Namespace) -> int:
 
     from watchdog.events import FileSystemEventHandler
 
-    try:
-        from watchdog.observers import Observer
-        observer = Observer()
-    except Exception:  # noqa: BLE001 - fall back to polling (NAS virtiofs/SMB)
-        from watchdog.observers.polling import PollingObserver
-        observer = PollingObserver()
+    observer = _make_observer()
 
     class _Handler(FileSystemEventHandler):
         def on_created(self, event):
             if event.is_directory or not str(event.src_path).lower().endswith(".pdf"):
                 return
             time.sleep(1)  # let the file finish copying
-            with db.connect() as conn:
-                outcome = pipeline.ingest_file(conn, event.src_path, store_dir=store_dir)
-            print(f"  inbox: {outcome.name} -> {outcome.status}")
+            # Same auto post-processing as every other ingest path.
+            _ingest_inbox_file(event.src_path, store_dir)
 
     observer.schedule(_Handler(), watch_dir, recursive=False)
     observer.start()
@@ -256,6 +354,17 @@ def cmd_reclassify(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_apply_rules(args: argparse.Namespace) -> int:
+    with db.connect() as conn:
+        summary = rules.apply_category_rules(conn, dry_run=args.dry_run)
+    mode = "dry-run (no changes written)" if args.dry_run else "applied"
+    print(
+        f"apply-rules {mode}: {summary['categorized']} categorized, "
+        f"{summary['marked_transfer']} marked transfer."
+    )
+    return 0
+
+
 def cmd_accuracy_report(args: argparse.Namespace) -> int:
     out_dir = os.path.dirname(os.path.abspath(args.out))
     if out_dir:
@@ -314,6 +423,15 @@ def build_parser() -> argparse.ArgumentParser:
     p_reclass.add_argument("--dry-run", action="store_true",
                            help="count changes without writing")
     p_reclass.set_defaults(func=cmd_reclassify)
+
+    p_apply = sub.add_parser(
+        "apply-rules",
+        help="apply the category rules to every non-manual transaction "
+             "(identical to POST /rules/apply; re-runnable, respects manual rows)",
+    )
+    p_apply.add_argument("--dry-run", action="store_true",
+                         help="compute and print counts without writing")
+    p_apply.set_defaults(func=cmd_apply_rules)
 
     p_report = sub.add_parser(
         "accuracy-report",

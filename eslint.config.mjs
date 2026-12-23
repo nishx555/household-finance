@@ -11,6 +11,10 @@ export default tseslint.config(
       // Preview / e2e / demo build output (distDir via NEXT_DIST_DIR).
       "**/.next-preview/**",
       "**/.next-e2e/**",
+      "**/.next-pw-a/**",
+      "**/.next-pw-c/**",
+      "**/.next-pw-d/**",
+      "**/.next-pw-final/**",
       "**/.next-demo/**",
       "**/build/**",
       "**/coverage/**",

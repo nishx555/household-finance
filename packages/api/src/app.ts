@@ -19,9 +19,12 @@ import { createTransactionsRoutes } from "./routes/transactions.js";
 import { createSpendingRoutes } from "./routes/spending.js";
 import { createDocumentsRoutes } from "./routes/documents.js";
 import { createCategoriesRoutes } from "./routes/categories.js";
+import { createReviewRoutes } from "./routes/review.js";
 import { createSettingsRoutes } from "./settings.js";
 import { createMortgageRoutes } from "./mortgage.js";
 import { createSavingsRoutes } from "./savings.js";
+import { createRecurringRoutes } from "./recurring.js";
+import { createBudgetsRoutes } from "./budgets.js";
 
 export function createApp(db: Database, config: ApiConfig = loadConfig()) {
   const app = new Hono<AppEnv>();
@@ -48,6 +51,7 @@ export function createApp(db: Database, config: ApiConfig = loadConfig()) {
   app.route("/documents", createDocumentsRoutes(db, config));
   app.route("/accounts", createAccountsRoutes(db, config));
   app.route("/categories", createCategoriesRoutes(db, config));
+  app.route("/review", createReviewRoutes(db, config));
   app.route("/networth", createNetworthRoutes(db, config));
   app.route("/bills", createBillsRoutes(db, config));
   app.route("/overview", createOverviewRoutes(db, config));
@@ -57,6 +61,8 @@ export function createApp(db: Database, config: ApiConfig = loadConfig()) {
   app.route("/settings", createSettingsRoutes(db, config));
   app.route("/mortgage", createMortgageRoutes(db, config));
   app.route("/savings", createSavingsRoutes(db, config));
+  app.route("/budgets", createBudgetsRoutes(db, config));
+  app.route("/recurring", createRecurringRoutes(db, config));
 
   return app;
 }

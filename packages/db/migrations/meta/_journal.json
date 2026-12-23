@@ -85,6 +85,20 @@
       "when": 1797558000000,
       "tag": "0011_savings_goals",
       "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "7",
+      "when": 1797559000000,
+      "tag": "0012_budgets",
+      "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "7",
+      "when": 1797560000000,
+      "tag": "0013_recurring_items",
+      "breakpoints": true
     }
   ]
 }

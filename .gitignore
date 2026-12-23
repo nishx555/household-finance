@@ -48,6 +48,12 @@ venv/
 # Next.js preview / e2e / demo build dirs (NEXT_DIST_DIR); build output, never committed.
 .next-preview/
 .next-e2e/
+.next-pw-a/
+.next-pw-c/
+.next-pw-d/
+.next-pw-final/
 .next-demo/
 # Demo screenshot capture output (the published PNGs live in docs/screenshots/).
 packages/web/test-results-demo/
+# Per-suite Playwright output (may contain real imported data).
+packages/web/test-results-*/

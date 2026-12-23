@@ -142,9 +142,14 @@ EOF
 
   log "Migrations and seed"
   # The API image has packages/ and node_modules/ but no root package.json, so
-  # run the db package's tools directly from its folder.
-  "${dc[@]}" exec -T -w /app/packages/db api npx drizzle-kit migrate
-  "${dc[@]}" exec -T -w /app/packages/db api npx tsx src/seed.ts
+  # NEVER use `npm run ...` here (it fails with ENOENT /app/package.json): run
+  # the db package's binaries directly from its folder. `--no-install` makes npx
+  # fail fast instead of attempting a network fetch (the NAS may be offline, and
+  # the binaries are already present from the build stage's node_modules).
+  # The seed runs on every deploy and now syncs any missing starter rules into
+  # an existing database (see packages/db/src/seed.ts).
+  "${dc[@]}" exec -T -w /app/packages/db api npx --no-install drizzle-kit migrate
+  "${dc[@]}" exec -T -w /app/packages/db api npx --no-install tsx src/seed.ts
 
   local u
   for u in "${users[@]+"${users[@]}"}"; do
@@ -184,7 +189,7 @@ EOF
   "${dc[@]}" exec -T postgres sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -Atc "select '"'"'documents: '"'"' || (select count(*) from documents) || '"'"', transactions: '"'"' || (select count(*) from transactions) || '"'"', rules: '"'"' || (select count(*) from category_rules) || '"'"', logins: '"'"' || (select count(*) from users) || '"'"', PDF links on NAS path: '"'"' || (select count(*) from documents where stored_path like '"'"'/data/statements/%'"'"')"'
   echo "PDF files in the store: $(find "$DATA/statements" -maxdepth 1 -type f -name '*.pdf' | wc -l | tr -d ' ')"
   log "Done. Open the https://...ts.net address above on a device signed in to Tailscale."
-  echo "After an import, sign in and click 'Re-apply rules' on the Rules page."
+  echo "Transfer matching and category rules are applied automatically after every import."
 }
 
 # --------------------------------------------------------------------------

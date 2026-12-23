@@ -315,6 +315,122 @@ const seedRules: SeedRule[] = [
       "annual fee",
     ],
   },
+  // --- Generic public brands / chains (Track A) ---
+  // Public merchant brands and chains only, drawn from the most common
+  // uncategorised living-expense spending. NEVER personal names, e-transfer
+  // recipients, employers or numbered companies - those stay as the user's own
+  // rules in their private database, never seeded here.
+  {
+    // Airlines, car rental and travel eSIMs seen on statements (descriptors
+    // append booking refs, so match the brand stem, e.g. "AIR TRANSACS6JVO").
+    category: "Travel",
+    priority: 120,
+    patterns: [
+      "cathay",
+      "latam",
+      "condor",
+      "pegasus",
+      "flynas",
+      "lynx air",
+      "porter ai", // PORTER AI<ref> / PORTER AIR
+      "air transa", // AIR TRANSAT and AIR TRANSA<ref>
+      "airalo",
+      "car rental",
+    ],
+  },
+  {
+    category: "Insurance",
+    priority: 100,
+    patterns: ["aviva general insuranc"],
+  },
+  {
+    category: "Electronics",
+    priority: 115,
+    patterns: ["bestbuy", "apple.com/ca"],
+  },
+  {
+    category: "Health",
+    priority: 100,
+    patterns: [
+      "pharmacy",
+      "rexall",
+      "shoppers drug mart",
+      "walgreens",
+      "cvs pharmacy",
+      "guardian pharmacy",
+    ],
+  },
+  {
+    category: "Groceries",
+    priority: 100,
+    patterns: ["whole foods", "freshco", "safeway", "instacart"],
+  },
+  {
+    // Grocery delivery via Costco: beat the generic Costco->Shopping rule below.
+    category: "Groceries",
+    priority: 105,
+    patterns: ["costco by instacart"],
+  },
+  {
+    category: "Shopping",
+    priority: 100,
+    patterns: [
+      "costco",
+      "temu",
+      "home depot",
+      "canadian tire",
+      "dollarama",
+      "staples",
+      "lowes",
+      "sephora",
+      "lcbo",
+      "wal.?mart", // WALMART / WAL-MART / WAL*MART / WAL MART
+    ],
+  },
+  {
+    category: "Dining",
+    priority: 100,
+    patterns: [
+      "boston pizza",
+      "domino",
+      "pizza hut",
+      "pizza pizza",
+      "pizza",
+      "subway",
+      "a&w",
+      "chipotle",
+      "swiss chalet",
+    ],
+  },
+  {
+    category: "Fuel",
+    priority: 100,
+    patterns: ["petrocan"],
+  },
+  {
+    // Costco fuel: beat the generic Costco->Shopping rule below.
+    category: "Fuel",
+    priority: 105,
+    patterns: ["costco gas"],
+  },
+  {
+    category: "Transport",
+    priority: 100,
+    patterns: ["407 etr", "hwy407"],
+  },
+  {
+    category: "Utilities",
+    priority: 100,
+    patterns: [
+      "bell mobility",
+      "freedom mobile",
+      "fido",
+      "koodo",
+      "virgin mobile",
+      "virgin plus",
+      "chatr",
+    ],
+  },
 ];
 
 // Default manual USD->CAD rate used when no nearer rate exists. CAD is 1.0 by
@@ -348,30 +464,43 @@ async function seed(): Promise<void> {
       .where(sql`${categories.id} = ${electronicsId}`);
   }
 
-  // Seed starter rules only when the table is empty, so a user's own rule edits
-  // survive a re-seed.
-  const existingRules = await db.select({ id: categoryRules.id }).from(categoryRules).limit(1);
+  // Sync starter rules on every run: insert any seed rule that is missing
+  // (keyed by pattern + field + match_type + category), never modifying or
+  // deleting existing or user-edited rules. This lets new starter rules reach an
+  // already-populated database on deploy, while a user's own edits survive.
+  const ruleRows = seedRules.flatMap((rule) => {
+    const categoryId = byName.get(rule.category);
+    if (!categoryId) return [];
+    return rule.patterns.map((pattern) => ({
+      matchType: /[.*+?^${}()|[\]\\]/.test(pattern) ? ("regex" as const) : ("contains" as const),
+      field: "description" as const,
+      pattern,
+      priority: rule.priority,
+      categoryId,
+      setsTransfer: rule.setsTransfer ?? false,
+    }));
+  });
+  const existingRules = await db
+    .select({
+      pattern: categoryRules.pattern,
+      field: categoryRules.field,
+      matchType: categoryRules.matchType,
+      categoryId: categoryRules.categoryId,
+    })
+    .from(categoryRules);
+  const existingRuleKeys = new Set(
+    existingRules.map((r) => `${r.pattern}|${r.field}|${r.matchType}|${r.categoryId}`),
+  );
+  const missingRuleRows = ruleRows.filter(
+    (r) => !existingRuleKeys.has(`${r.pattern}|${r.field}|${r.matchType}|${r.categoryId}`),
+  );
   let insertedRuleCount = 0;
-  if (existingRules.length === 0) {
-    const ruleRows = seedRules.flatMap((rule) => {
-      const categoryId = byName.get(rule.category);
-      if (!categoryId) return [];
-      return rule.patterns.map((pattern) => ({
-        matchType: /[.*+?^${}()|[\]\\]/.test(pattern) ? ("regex" as const) : ("contains" as const),
-        field: "description" as const,
-        pattern,
-        priority: rule.priority,
-        categoryId,
-        setsTransfer: rule.setsTransfer ?? false,
-      }));
-    });
-    if (ruleRows.length > 0) {
-      const inserted = await db
-        .insert(categoryRules)
-        .values(ruleRows)
-        .returning({ id: categoryRules.id });
-      insertedRuleCount = inserted.length;
-    }
+  if (missingRuleRows.length > 0) {
+    const inserted = await db
+      .insert(categoryRules)
+      .values(missingRuleRows)
+      .returning({ id: categoryRules.id });
+    insertedRuleCount = inserted.length;
   }
 
   const insertedFx = await db
